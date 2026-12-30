@@ -47,7 +47,7 @@
 				<table class="pb-table">
 					<thead>
 						<tr>
-							<th rowspan="2" class="sticky-col name-col">Звено / Участник</th>
+							<th rowspan="2" class="sticky-col name-col">Отряд / Звено / Участник</th>
 							<th rowspan="2" class="sticky-col total-col">Итого</th>
 							<th
 								v-for="m in meetings"
@@ -71,81 +71,109 @@
 					</thead>
 
 					<tbody>
-						<template v-for="group in groupedBySquads" :key="group.id">
-							<tr class="squad-row">
-								<td class="sticky-col name-col squad-title">
-									Звено «{{ group.name }}» ({{ group.scouts.length }})
+						<template v-for="troop in groupedByTroops" :key="troop.id">
+							<!-- Строка-заголовок отряда + победитель внутри этого отряда -->
+							<tr class="troop-row">
+								<td class="sticky-col name-col troop-title">
+									<div>Отряд «{{ troop.name }}»</div>
+									<div v-if="troop.leader" class="troop-leader-sub">
+										<v-icon name="emoji_events" x-small class="trophy-icon" />
+										<span>Лидер: <b>{{ troop.leader.name }}</b> ({{ troop.leader.total }})</span>
+									</div>
 								</td>
-								<td class="sticky-col total-col squad-total">
-									{{ getSquadSeasonTotal(group.scouts) }}
+								<td class="sticky-col total-col troop-total">
+									{{ getTroopSeasonTotal(troop) }}
 								</td>
-								<template v-for="m in meetings" :key="'sq-' + group.id + '-' + m.id">
-									<td colspan="6" class="squad-meeting-sum">
-										Сумма звена: <b>{{ getSquadMeetingTotal(group.scouts, m.id) }}</b>
+								<template v-for="m in meetings" :key="'tr-' + troop.id + '-' + m.id">
+									<td colspan="6" class="troop-meeting-sum">
+										Итого по отряду за сбор: <b>{{ getTroopMeetingTotal(troop, m.id) }}</b>
 									</td>
 								</template>
 							</tr>
 
-							<tr v-for="scout in group.scouts" :key="scout.id" class="scout-row">
-								<td class="sticky-col name-col">
-									<div class="scout-name" :title="scout.full_name">{{ scout.full_name }}</div>
-									<div class="scout-sub">{{ scout.forest_name || ' ' }}</div>
-								</td>
-								<td class="sticky-col total-col">
-									<span class="total-badge">{{ getScoutSeasonTotal(scout.id) }}</span>
-								</td>
+							<!-- Звенья внутри отряда -->
+							<template v-for="group in troop.elements" :key="group.id">
+								<tr :class="['squad-row', { 'is-leader-row': troop.leader && troop.leader.id === group.id }]">
+									<td class="sticky-col name-col squad-title">
+										<div class="squad-title-wrap">
+											<span>Звено «{{ group.name }}» ({{ group.scouts.length }})</span>
+											<span v-if="troop.leader && troop.leader.id === group.id" class="leader-pill">
+												Лидер отряда
+											</span>
+										</div>
+									</td>
+									<td class="sticky-col total-col squad-total">
+										{{ getSquadSeasonTotal(group.scouts) }}
+									</td>
+									<template v-for="m in meetings" :key="'sq-' + group.id + '-' + m.id">
+										<td colspan="6" class="squad-meeting-sum">
+											Сумма звена: <b>{{ getSquadMeetingTotal(group.scouts, m.id) }}</b>
+										</td>
+									</template>
+								</tr>
 
-								<template v-for="m in meetings" :key="'sc-' + scout.id + '-' + m.id">
-									<td
-										:class="['cell-val sum-cell clickable', { 'is-week-hovered': isWeekHovered(scout.id, m.id) }]"
-										@mouseenter="setHoveredWeek(scout.id, m.id)"
-										@mouseleave="clearHoveredWeek"
-										@click="openScoreModal(scout, m)"
-									>
-										{{ getScoutMeetingTotal(scout.id, m.id) }}
+								<!-- Участники внутри звена -->
+								<tr v-for="scout in group.scouts" :key="scout.id" class="scout-row">
+									<td class="sticky-col name-col">
+										<div class="scout-name" :title="scout.full_name">{{ scout.full_name }}</div>
+										<div class="scout-sub">{{ scout.forest_name || ' ' }}</div>
 									</td>
-									<td
-										:class="['cell-val clickable', { 'is-week-hovered': isWeekHovered(scout.id, m.id) }]"
-										@mouseenter="setHoveredWeek(scout.id, m.id)"
-										@mouseleave="clearHoveredWeek"
-										@click="openScoreModal(scout, m)"
-									>
-										{{ getRecord(scout.id, m.id)?.attendance || '' }}
+									<td class="sticky-col total-col">
+										<span class="total-badge">{{ getScoutSeasonTotal(scout.id) }}</span>
 									</td>
-									<td
-										:class="['cell-val clickable', { 'is-week-hovered': isWeekHovered(scout.id, m.id) }]"
-										@mouseenter="setHoveredWeek(scout.id, m.id)"
-										@mouseleave="clearHoveredWeek"
-										@click="openScoreModal(scout, m)"
-									>
-										{{ getRecord(scout.id, m.id)?.tests || '' }}
-									</td>
-									<td
-										:class="['cell-val clickable', { 'is-week-hovered': isWeekHovered(scout.id, m.id) }]"
-										@mouseenter="setHoveredWeek(scout.id, m.id)"
-										@mouseleave="clearHoveredWeek"
-										@click="openScoreModal(scout, m)"
-									>
-										{{ getRecord(scout.id, m.id)?.squad_pts || '' }}
-									</td>
-									<td
-										:class="['cell-val penalty-cell clickable', { 'is-week-hovered': isWeekHovered(scout.id, m.id) }]"
-										@mouseenter="setHoveredWeek(scout.id, m.id)"
-										@mouseleave="clearHoveredWeek"
-										@click="openScoreModal(scout, m)"
-									>
-										{{ getRecord(scout.id, m.id)?.penalties ? `-${getRecord(scout.id, m.id)?.penalties}` : '' }}
-									</td>
-									<td
-										:class="['cell-val bonus-cell clickable', { 'is-week-hovered': isWeekHovered(scout.id, m.id) }]"
-										@mouseenter="setHoveredWeek(scout.id, m.id)"
-										@mouseleave="clearHoveredWeek"
-										@click="openScoreModal(scout, m)"
-									>
-										{{ getRecord(scout.id, m.id)?.bonus ? `+${getRecord(scout.id, m.id)?.bonus}` : '' }}
-									</td>
-								</template>
-							</tr>
+
+									<template v-for="m in meetings" :key="'sc-' + scout.id + '-' + m.id">
+										<td
+											:class="['cell-val sum-cell clickable', { 'is-week-hovered': isWeekHovered(scout.id, m.id) }]"
+											@mouseenter="setHoveredWeek(scout.id, m.id)"
+											@mouseleave="clearHoveredWeek"
+											@click="openScoreModal(scout, m)"
+										>
+											{{ getScoutMeetingTotal(scout.id, m.id) }}
+										</td>
+										<td
+											:class="['cell-val clickable', { 'is-week-hovered': isWeekHovered(scout.id, m.id) }]"
+											@mouseenter="setHoveredWeek(scout.id, m.id)"
+											@mouseleave="clearHoveredWeek"
+											@click="openScoreModal(scout, m)"
+										>
+											{{ getRecord(scout.id, m.id)?.attendance || '' }}
+										</td>
+										<td
+											:class="['cell-val clickable', { 'is-week-hovered': isWeekHovered(scout.id, m.id) }]"
+											@mouseenter="setHoveredWeek(scout.id, m.id)"
+											@mouseleave="clearHoveredWeek"
+											@click="openScoreModal(scout, m)"
+										>
+											{{ getRecord(scout.id, m.id)?.tests || '' }}
+										</td>
+										<td
+											:class="['cell-val clickable', { 'is-week-hovered': isWeekHovered(scout.id, m.id) }]"
+											@mouseenter="setHoveredWeek(scout.id, m.id)"
+											@mouseleave="clearHoveredWeek"
+											@click="openScoreModal(scout, m)"
+										>
+											{{ getRecord(scout.id, m.id)?.squad_pts || '' }}
+										</td>
+										<td
+											:class="['cell-val penalty-cell clickable', { 'is-week-hovered': isWeekHovered(scout.id, m.id) }]"
+											@mouseenter="setHoveredWeek(scout.id, m.id)"
+											@mouseleave="clearHoveredWeek"
+											@click="openScoreModal(scout, m)"
+										>
+											{{ getRecord(scout.id, m.id)?.penalties ? `-${getRecord(scout.id, m.id)?.penalties}` : '' }}
+										</td>
+										<td
+											:class="['cell-val bonus-cell clickable', { 'is-week-hovered': isWeekHovered(scout.id, m.id) }]"
+											@mouseenter="setHoveredWeek(scout.id, m.id)"
+											@mouseleave="clearHoveredWeek"
+											@click="openScoreModal(scout, m)"
+										>
+											{{ getRecord(scout.id, m.id)?.bonus ? `+${getRecord(scout.id, m.id)?.bonus}` : '' }}
+										</td>
+									</template>
+								</tr>
+							</template>
 						</template>
 					</tbody>
 				</table>
@@ -234,6 +262,7 @@ const errorMessage = ref<string | null>(null);
 const seasons = ref<any[]>([]);
 const selectedSeasonId = ref<number | null>(null);
 const meetings = ref<any[]>([]);
+const squads = ref<any[]>([]);
 const elements = ref<any[]>([]);
 const scouts = ref<any[]>([]);
 const scores = ref<any[]>([]);
@@ -243,11 +272,9 @@ const hoveredWeek = ref<{ scoutId: number; meetingId: number } | null>(null);
 function setHoveredWeek(scoutId: number, meetingId: number) {
 	hoveredWeek.value = { scoutId, meetingId };
 }
-
 function clearHoveredWeek() {
 	hoveredWeek.value = null;
 }
-
 function isWeekHovered(scoutId: number, meetingId: number) {
 	return hoveredWeek.value?.scoutId === scoutId && hoveredWeek.value?.meetingId === meetingId;
 }
@@ -280,18 +307,57 @@ const seasonOptions = computed(() =>
 	}))
 );
 
-const groupedBySquads = computed(() => {
+// Группировка по звеньям
+const allElementGroups = computed(() => {
 	const groups = elements.value.map((el) => ({
 		id: el.id,
 		name: el.name,
+		squad: el.squad,
 		scouts: scouts.value.filter((s) => s.element === el.id),
 	}));
 
 	const withoutSquad = scouts.value.filter((s) => !s.element);
 	if (withoutSquad.length > 0) {
-		groups.push({ id: 0, name: 'Без звена', scouts: withoutSquad });
+		groups.push({ id: 0, name: 'Без звена', squad: null, scouts: withoutSquad });
 	}
 	return groups.filter((g) => g.scouts.length > 0);
+});
+
+// Подсчёт лидирующего звена строго внутри конкретного отряда
+function findLeaderInElements(troopElements: any[]) {
+	let best: { id: number; name: string; total: number } | null = null;
+	for (const el of troopElements) {
+		if (el.id === 0) continue;
+		const total = getSquadSeasonTotal(el.scouts);
+		if (total > 0 && (!best || total > best.total)) {
+			best = { id: el.id, name: el.name, total };
+		}
+	}
+	return best;
+}
+
+// Иерархическая группировка: Отряды -> Звенья -> Участники
+const groupedByTroops = computed(() => {
+	const result = squads.value.map((sq) => {
+		const troopElements = allElementGroups.value.filter((el) => el.squad === sq.id);
+		return {
+			id: sq.id,
+			name: sq.name,
+			elements: troopElements,
+			leader: findLeaderInElements(troopElements),
+		};
+	});
+
+	const unassignedElements = allElementGroups.value.filter((el) => !el.squad);
+	if (unassignedElements.length > 0) {
+		result.push({
+			id: 0,
+			name: 'Без отряда',
+			elements: unassignedElements,
+			leader: findLeaderInElements(unassignedElements),
+		});
+	}
+	return result.filter((t) => t.elements.length > 0);
 });
 
 function formatDate(dateStr: string) {
@@ -312,14 +378,16 @@ async function loadInitialData() {
 	loading.value = true;
 	errorMessage.value = null;
 	try {
-		const [seasonsRes, elemRes, scoutsRes] = await Promise.all([
+		const [seasonsRes, squadsRes, elemRes, scoutsRes] = await Promise.all([
 			api.get('/items/pb_seasons', { params: { sort: ['-id'], limit: -1 } }),
-			api.get('/items/elements', { params: { fields: ['id', 'name'], sort: ['name'], limit: -1 } }),
+			api.get('/items/squads', { params: { fields: ['id', 'name'], sort: ['name'], limit: -1 } }),
+			api.get('/items/elements', { params: { fields: ['id', 'name', 'squad'], sort: ['name'], limit: -1 } }),
 			api.get('/items/scouts', {
 				params: { fields: ['id', 'full_name', 'forest_name', 'element'], sort: ['full_name'], limit: -1 },
 			}),
 		]);
 		seasons.value = seasonsRes.data?.data || [];
+		squads.value = squadsRes.data?.data || [];
 		elements.value = elemRes.data?.data || [];
 		scouts.value = scoutsRes.data?.data || [];
 		// Всегда открываем самый последний созданный сезон
@@ -405,6 +473,14 @@ function getSquadMeetingTotal(squadScouts: any[], meetingId: number) {
 
 function getSquadSeasonTotal(squadScouts: any[]) {
 	return squadScouts.reduce((sum, sc) => sum + getScoutSeasonTotal(sc.id), 0);
+}
+
+function getTroopMeetingTotal(troop: { elements: any[] }, meetingId: number) {
+	return troop.elements.reduce((sum, el) => sum + getSquadMeetingTotal(el.scouts, meetingId), 0);
+}
+
+function getTroopSeasonTotal(troop: { elements: any[] }) {
+	return troop.elements.reduce((sum, el) => sum + getSquadSeasonTotal(el.scouts), 0);
 }
 
 function openScoreModal(scout: any, meeting: any) {
@@ -547,23 +623,27 @@ async function createMeeting() {
 	border-right: 1px solid var(--theme--border-color-subdued);
 	padding: 6px 8px;
 }
+
+/* Закреплённые ячейки: полностью непрозрачный фон, чтобы не просвечивали прокручиваемые колонки */
 .sticky-col {
 	position: sticky;
-	background: var(--theme--background);
-	z-index: 2;
+	background-color: var(--theme--background);
+	z-index: 3;
 }
 .name-col {
 	left: 0;
-	min-width: 220px;
-	max-width: 220px;
+	min-width: 250px;
+	max-width: 250px;
+	overflow: hidden;
 }
 .total-col {
-	left: 220px;
+	left: 250px;
 	min-width: 74px;
 	text-align: center;
 	font-weight: 700;
 	border-right: 2px solid var(--theme--border-color) !important;
 }
+
 .meeting-group-header {
 	text-align: center;
 	font-weight: 700;
@@ -584,12 +664,86 @@ async function createMeeting() {
 .sub-th.bonus-th {
 	border-right: 2px solid var(--theme--border-color) !important;
 }
+
+/* Строка отряда — непрозрачный фон, чтобы при скролле не просвечивали сборы */
+.troop-row td {
+	background-color: var(--theme--background-subdued);
+	font-weight: 800;
+	font-size: 13px;
+	border-top: 2px solid var(--theme--border-color);
+}
+.troop-row .sticky-col {
+	background-color: var(--theme--background-subdued);
+	z-index: 4;
+}
+.troop-title {
+	line-height: 1.35;
+}
+.troop-leader-sub {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-top: 2px;
+	font-size: 11px;
+	font-weight: 600;
+	color: #d97706;
+}
+.trophy-icon {
+	color: #f59e0b;
+	flex-shrink: 0;
+}
+.troop-total {
+	font-size: 14px;
+}
+.troop-meeting-sum {
+	text-align: left;
+	padding-left: 12px !important;
+	color: var(--theme--foreground-subdued);
+	border-right: 2px solid var(--theme--border-color) !important;
+}
+
+/* Строка звена — непрозрачный фон */
 .squad-row td {
-	background: var(--theme--background-accent, rgba(102, 68, 255, 0.06));
+	background-color: var(--theme--background-accent, #222634);
 	font-weight: 700;
 }
+.squad-row .sticky-col {
+	background-color: var(--theme--background-accent, #222634);
+	z-index: 4;
+}
+
+/* Непрозрачный золотисто-коричневый фон для лидера (color-mix — плотный цвет, не просвечивает) */
+.squad-row.is-leader-row td,
+.squad-row.is-leader-row .sticky-col {
+	background-color: color-mix(in srgb, #f59e0b 16%, var(--theme--background));
+}
+
 .squad-title {
 	color: var(--theme--primary);
+	padding-left: 14px !important;
+}
+.squad-title-wrap {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	width: 100%;
+	overflow: hidden;
+}
+.squad-title-wrap > span:first-child {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.leader-pill {
+	flex-shrink: 0;
+	font-size: 10px;
+	font-weight: 700;
+	padding: 2px 6px;
+	border-radius: 6px;
+	background-color: #f59e0b;
+	color: #ffffff;
+	white-space: nowrap;
 }
 .squad-total {
 	color: var(--theme--primary);
@@ -600,6 +754,11 @@ async function createMeeting() {
 	padding-left: 12px !important;
 	color: var(--theme--foreground-subdued);
 	border-right: 2px solid var(--theme--border-color) !important;
+}
+
+/* Строки участников */
+.scout-row .name-col {
+	padding-left: 24px !important;
 }
 .scout-name {
 	font-weight: 600;
@@ -681,9 +840,18 @@ async function createMeeting() {
 		width: 100%;
 	}
 	.name-col {
-		min-width: 135px;
-		max-width: 135px;
+		min-width: 150px;
+		max-width: 150px;
 		font-size: 12px;
+	}
+	.squad-title {
+		padding-left: 8px !important;
+	}
+	.squad-title-wrap {
+		flex-wrap: wrap;
+	}
+	.scout-row .name-col {
+		padding-left: 14px !important;
 	}
 	.total-col {
 		position: static;
