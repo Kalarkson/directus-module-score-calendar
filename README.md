@@ -1,2 +1,0 @@
-# directus-module-score-calendar
- 
